@@ -113,12 +113,12 @@ export const GameModal: React.FC<GameModalProps> = ({ game, onClose, onUpdate, s
 		fetchHltb();
 	}, [game, fetchHltb]);
 
-	// Fetch prediction after HLTB data loads
+	// The prediction is only shown alongside HLTB data, so wait for it.
 	useEffect(() => {
-		if (!hltbLoading) {
+		if (hltbData) {
 			fetchPrediction();
 		}
-	}, [hltbLoading, fetchPrediction]);
+	}, [hltbData, fetchPrediction]);
 
 
 	const getAchievementPercentage = () => {
