@@ -4,6 +4,10 @@ import prisma from '../prisma';
 const HLTB_BASE  = 'https://hltbapi.codepotatoes.de';
 const STEAM_SEARCH = 'https://store.steampowered.com/api/storesearch';
 
+// ₹/hour bands set by gaming-café rates: 40 or less matches the cheapest café hour, 80 is a typical one.
+const GREAT_VALUE_PER_HOUR = 40;
+const FAIR_VALUE_PER_HOUR = 80;
+
 const SCORING_WEIGHTS = {
 	discount:  0.50,
 	value:     0.30,
@@ -209,7 +213,7 @@ class RecommendationService {
 		profile:            TagProfile,
 	): number {
 		if (completionistHours && completionistHours > 0 && currentPrice > 0) {
-			return Math.min((completionistHours / currentPrice) / 0.1 * 100, 100);
+			return Math.min((GREAT_VALUE_PER_HOUR * completionistHours / currentPrice) * 100, 100);
 		}
 		if (Object.keys(profile).length === 0) return 50;
 		let total = 0, count = 0;
@@ -249,9 +253,9 @@ class RecommendationService {
 		if (discountScore >= 50) reasons.push(`${discountPercent}% discount`);
 
 		if (completionist && completionist > 0 && currentPrice > 0) {
-			const ratio = completionist / currentPrice;
-			if (ratio >= 0.1)       reasons.push(`${completionist}h for ₹${currentPrice} — great value`);
-			else if (ratio >= 0.05) reasons.push(`${completionist}h completionist content`);
+			const perHour = currentPrice / completionist;
+			if (perHour <= GREAT_VALUE_PER_HOUR)    reasons.push(`${completionist}h for ₹${currentPrice} — great value`);
+			else if (perHour < FAIR_VALUE_PER_HOUR) reasons.push(`${completionist}h completionist content`);
 		} else if (valueScore > 70) {
 			reasons.push('High playtime potential');
 		} else if (valueScore > 40) {

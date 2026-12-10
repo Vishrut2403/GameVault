@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 
 import { API_BASE_URL as API_URL } from '../services/api';
+import { GREAT_VALUE_PER_HOUR, FAIR_VALUE_PER_HOUR } from '../utils/gameHelpers';
 
 interface HltbInfo {
 	main:          number | null;
@@ -76,9 +77,9 @@ function RecommendationSystem({ userId }: RecommendationSystemProps) {
 	const getValueLabel = (game: RecommendedGame) => {
 		const hrs = game.hltb?.completionist;
 		if (hrs && hrs > 0 && game.currentPrice > 0) {
-			const hrsPerRupee = hrs / game.currentPrice;
-			if (hrsPerRupee >= 0.1)  return { text: 'Excellent value', color: 'text-ok-fg' };
-			if (hrsPerRupee >= 0.05) return { text: 'Good value',      color: 'text-accent-hi-fg' };
+			const perHour = game.currentPrice / hrs;
+			if (perHour <= GREAT_VALUE_PER_HOUR) return { text: 'Excellent value', color: 'text-ok-fg' };
+			if (perHour < FAIR_VALUE_PER_HOUR)  return { text: 'Good value',      color: 'text-accent-hi-fg' };
 			return { text: 'Average value', color: 'text-muted' };
 		}
 		return null;

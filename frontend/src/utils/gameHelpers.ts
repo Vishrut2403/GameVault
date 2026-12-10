@@ -2,6 +2,10 @@ import type { LibraryGame } from '../types/games.types';
 
 export const GAME_PLACEHOLDER = '/game-placeholder.svg';
 
+// ₹/hour bands set by gaming-café rates: 40 or less matches the cheapest café hour, 80 is a typical one.
+export const GREAT_VALUE_PER_HOUR = 40;
+export const FAIR_VALUE_PER_HOUR = 80;
+
 export const getGameImage = (game: LibraryGame): string => {
 	if (game.imageUrl) return game.imageUrl;
 	

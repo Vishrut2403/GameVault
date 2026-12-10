@@ -2,7 +2,7 @@ import { useState } from 'react';
 import steamService from '../services/steam.service';
 import { PlatformBadge } from './PlatformBadge';
 import type { LibraryGame } from '../types/games.types';
-import { getGameImage, GAME_PLACEHOLDER } from '../utils/gameHelpers';
+import { getGameImage, GAME_PLACEHOLDER, GREAT_VALUE_PER_HOUR, FAIR_VALUE_PER_HOUR } from '../utils/gameHelpers';
 
 interface GameTableProps {
 	games: LibraryGame[];
@@ -154,8 +154,8 @@ export const GameTable: React.FC<GameTableProps> = ({ games, onGameClick, onRefr
 									<td className="px-6 py-4 text-right">
 										{game.pricePerHour && (game.playtimeForever || 0) > 0 ? (
 											<span className={`font-semibold ${
-												game.pricePerHour < 10 ? 'text-ok-fg' :
-												game.pricePerHour < 50 ? 'text-warn-fg' : 
+												game.pricePerHour <= GREAT_VALUE_PER_HOUR ? 'text-ok-fg' :
+												game.pricePerHour < FAIR_VALUE_PER_HOUR ? 'text-warn-fg' : 
 												'text-danger-fg'
 											}`}>
 												₹{game.pricePerHour.toFixed(2)}

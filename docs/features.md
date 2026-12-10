@@ -60,7 +60,7 @@ Enter a budget and the system picks the optimal combination of wishlist games us
 
 Each game is scored across four dimensions:
 - **Discount** (50%) — sale percentage
-- **Value** (30%) — HLTB completionist hours ÷ current price (hrs/₹)
+- **Value** (30%) — current price per HLTB completionist hour: full marks at ₹40/h or less (the cheapest gaming-café hour), half at ₹80/h
 - **Tag match** (15%) — genre overlap with your library
 - **Rating match** (5%) — average rating of similar genres you've played
 
