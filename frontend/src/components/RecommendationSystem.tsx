@@ -91,7 +91,7 @@ function RecommendationSystem({ userId }: RecommendationSystemProps) {
 			<div className="nb-pagehead text-center mb-12">
 				<h2 className="text-3xl font-bold text-ink mb-3">Recommendation System</h2>
 				<p className="text-muted">
-					Optimal game picks within your budget — scored by discount, HLTB value, and your taste
+					Optimal game picks within your budget, scored by discount, HLTB value and your taste
 				</p>
 			</div>
 

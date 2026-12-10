@@ -74,7 +74,7 @@ export default function BacklogPlanner({ onSelectGame }: { onSelectGame: (gameId
 			<div className="nb-pagehead">
 				<h2 className="text-3xl font-bold text-ink mb-2">Backlog Planner</h2>
 				<p className="text-muted">
-					At your pace — {plan.paceHours}h on days you play, about {plan.playDaysPerWeek} days a week — playing your backlog shortest first.
+					At your pace of {plan.paceHours}h on days you play, about {plan.playDaysPerWeek} days a week, playing your backlog shortest first.
 				</p>
 			</div>
 

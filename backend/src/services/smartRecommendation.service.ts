@@ -160,7 +160,7 @@ function buildReasons(c: Candidate, earned: number, total: number): string[] {
 			reasons.push(`${formatRupees(c.price)} spent, never played`);
 		} else {
 			reasons.push(
-				`${formatRupees(c.price)} spent over ${c.hours.toFixed(1)}h — ${formatRupees(c.costPerHour)}/hour so far`
+				`${formatRupees(c.price)} spent over ${c.hours.toFixed(1)}h (${formatRupees(c.costPerHour)}/hour so far)`
 			);
 		}
 	}

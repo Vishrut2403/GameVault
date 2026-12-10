@@ -254,7 +254,7 @@ class RecommendationService {
 
 		if (completionist && completionist > 0 && currentPrice > 0) {
 			const perHour = currentPrice / completionist;
-			if (perHour <= GREAT_VALUE_PER_HOUR)    reasons.push(`${completionist}h for ₹${currentPrice} — great value`);
+			if (perHour <= GREAT_VALUE_PER_HOUR)    reasons.push(`${completionist}h for ₹${currentPrice}, great value`);
 			else if (perHour < FAIR_VALUE_PER_HOUR) reasons.push(`${completionist}h completionist content`);
 		} else if (valueScore > 70) {
 			reasons.push('High playtime potential');
