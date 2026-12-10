@@ -104,16 +104,11 @@ Open: http://localhost:5173
 
 Play sessions are recorded per IST day by a nightly job that credits everything played since the last run to the day that just ended. It has to run at midnight IST: a run hours late credits the new day's early play to the day before.
 
-Set `CRON_SECRET` (any long random string) in the backend environment, then add two jobs at [cron-job.org](https://cron-job.org), both with time zone **Asia/Kolkata**:
+Set `CRON_SECRET` (any long random string) in the backend environment, and add repository secrets `APP_URL` and `CRON_SECRET` for the GitHub workflow `.github/workflows/daily-sync.yml`.
 
-| Job | Schedule | Request |
-|---|---|---|
-| Wake | 23:50 daily | `GET <APP_URL>/health` |
-| Nightly sync | 00:00 daily | `POST <APP_URL>/api/cron/daily-sync` with header `x-cron-secret: <CRON_SECRET>` |
+GitHub starts scheduled workflows hours late (1–20 hours in practice), so the workflow is triggered hourly from 11:47 to 23:47 IST. A run that starts within 5.5 hours of midnight waits, pings `/health` at 23:55 to wake a sleeping instance, and calls `POST /api/cron/daily-sync` at 00:00 IST. Any other run calls it straight away as a backup. Each user's closed day is recorded, so every call after the first for a day skips them; the response reports `synced`, `skipped` and `failed` counts. A `concurrency` group keeps a single run waiting at a time, and Actions minutes are free on a public repository.
 
-The wake job matters on a host that sleeps idle services (Render's free tier sleeps after 15 minutes): cron-job.org gives up on a request after 30 seconds, which a cold start can exceed. Ten minutes later the service is still awake, and the sync itself takes a few seconds.
-
-The GitHub workflow `.github/workflows/daily-sync.yml` calls the same endpoint as a fallback (repository secrets `APP_URL` and `CRON_SECRET`). GitHub often starts it hours late, so it only syncs users the on-time job didn't: each user's closed day is recorded, and a second call for the same day skips them. The response reports `synced`, `skipped` and `failed` counts.
+For a scheduler that is on time to the minute, an external one such as [cron-job.org](https://cron-job.org) can call the same endpoint at 00:00 Asia/Kolkata with header `x-cron-secret: <CRON_SECRET>`, plus a `GET /health` at 23:50 (it gives up on a request after 30 seconds, which a cold start can exceed). The GitHub workflow then only acts as a backup.
 
 ---
 

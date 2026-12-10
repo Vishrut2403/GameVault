@@ -1,15 +1,41 @@
 name: Daily Steam sync
 
-# Late-running fallback for the on-time nightly sync (docs/setup.md); skips users already synced.
+# GitHub starts scheduled runs hours late, so trigger hourly and let a run that begins
+# within 5.5h of midnight IST wait for it; other runs sync at once (the endpoint skips done days).
 on:
   schedule:
-    - cron: '30 18 * * *'
+    - cron: '17 6-18 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: nightly-sync
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     steps:
+      - name: Wait for 00:00 IST
+        if: github.event_name == 'schedule'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          set -euo pipefail
+          now=$(date -u +%s)
+          midnight=$(date -u -d '18:30' +%s)
+          if [ "$now" -ge "$midnight" ]; then midnight=$((midnight + 86400)); fi
+          wait=$((midnight - now))
+          echo "00:00 IST is in $((wait / 60)) min"
+          if [ "$wait" -gt $((330 * 60)) ]; then
+            echo "Too early to wait; syncing now as a backup."
+            exit 0
+          fi
+          if [ "$wait" -gt 300 ]; then sleep $((wait - 300)); fi
+          # Wake the free instance a few minutes early so the sync lands on time.
+          curl --silent --max-time 120 --output /dev/null "${APP_URL%/}/health" || true
+          now=$(date -u +%s)
+          if [ "$midnight" -gt "$now" ]; then sleep $((midnight - now + 5)); fi
+
       - name: Trigger daily sync
         env:
           APP_URL: ${{ secrets.APP_URL }}
@@ -24,7 +50,7 @@ jobs:
             --write-out '%{http_code}' \
             --request POST "${APP_URL%/}/api/cron/daily-sync" \
             --header "x-cron-secret: ${CRON_SECRET}" \
-            --max-time 600 \
+            --max-time 300 \
             --retry 3 \
             --retry-delay 30 \
             --retry-connrefused)
