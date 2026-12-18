@@ -2,6 +2,7 @@ import prisma from '../prisma';
 import steamService from './steam.service';
 import { sessionTrackingService } from './session-tracking.service';
 import type { SteamGame } from './steam.service';
+import { playtimeBaseline } from '../utils/playtime';
 
 interface SyncOptions {
 	/**
@@ -47,7 +48,7 @@ export async function syncSteamLibrary(steamId: string, options: SyncOptions = {
 					continue;
 				}
 
-				const oldPlaytime = existingGame.playtimeForever || 0;
+				const oldPlaytime = playtimeBaseline(existingGame.playtimeForever || 0, existingGame.platformData, steamGame.playtime_disconnected || 0);
 
 				if (newPlaytime > oldPlaytime) {
 					await sessionTrackingService.trackSession({

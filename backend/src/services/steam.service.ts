@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import prisma from '../prisma';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import { totalPlaytime } from '../utils/playtime';
 
 const CACHE_TTL = 3600;
 const API_TIMEOUT = 3000;
@@ -19,6 +20,7 @@ export interface SteamGame {
 	appid: number;
 	name: string;
 	playtime_forever: number;
+	playtime_disconnected?: number;
 	playtime_2weeks?: number;
 	img_icon_url?: string;
 	img_logo_url?: string;
@@ -143,6 +145,7 @@ class SteamService {
 						platformData: {
 							imgIconUrl: game.img_icon_url || null,
 							imgLogoUrl: game.img_logo_url || null,
+							offlineMinutes: game.playtime_disconnected || 0,
 						}
 					},
 					create: {
@@ -155,6 +158,7 @@ class SteamService {
 						platformData: {
 							imgIconUrl: game.img_icon_url || null,
 							imgLogoUrl: game.img_logo_url || null,
+							offlineMinutes: game.playtime_disconnected || 0,
 						}
 					},
 				});
@@ -207,7 +211,8 @@ class SteamService {
 				}
 			});
 
-			return response.data.response.games || [];
+			const games = response.data.response.games || [];
+			return games.map((game) => ({ ...game, playtime_forever: totalPlaytime(game) }));
 		} catch (error) {
 			throw new Error('Failed to fetch Steam library');
 		}
