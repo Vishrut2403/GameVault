@@ -163,6 +163,12 @@ class SteamService {
 					},
 				});
 		}
+		// Playtime just changed, so refresh cost per hour for every priced game.
+		await prisma.$executeRaw`
+			UPDATE "library_games"
+			SET "pricePerHour" = "pricePaid" / ("playtimeForever" / 60.0)
+			WHERE "userId" = ${user.id} AND "platform" = 'steam'
+				AND "pricePaid" IS NOT NULL AND "playtimeForever" > 0`;
 		this.fetchAchievementsInBackground(steamId, user.id, games).catch(() => {});
 	}
 
