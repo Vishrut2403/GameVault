@@ -1,5 +1,6 @@
 import axios from 'axios';
 import prisma from '../prisma';
+import { fillMissingTags } from './steam-tags.service';
 
 // Two calls per sync (wishlist, then batched store items); both endpoints are undocumented.
 const API = 'https://api.steampowered.com';
@@ -114,6 +115,8 @@ export async function syncSteamWishlist(userId: string, steamId: string) {
 		});
 		removed = result.count;
 	}
+
+	await fillMissingTags(userId);
 
 	return { synced: rows.length, removed };
 }

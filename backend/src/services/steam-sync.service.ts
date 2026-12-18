@@ -3,6 +3,7 @@ import steamService from './steam.service';
 import { sessionTrackingService } from './session-tracking.service';
 import type { SteamGame } from './steam.service';
 import { playtimeBaseline } from '../utils/playtime';
+import { fillMissingTags } from './steam-tags.service';
 
 interface SyncOptions {
 	/**
@@ -68,6 +69,7 @@ export async function syncSteamLibrary(steamId: string, options: SyncOptions = {
 	}
 
 	await steamService.saveLibrary(steamId, library);
+	if (user) await fillMissingTags(user.id);
 
 	return { count: library.length, sessionsTracked, games: library };
 }

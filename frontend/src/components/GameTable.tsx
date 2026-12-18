@@ -263,7 +263,7 @@ export const GameTable: React.FC<GameTableProps> = ({ games, onGameClick, onRefr
 											</div>
 										) : (
 											<div className="flex gap-2 flex-wrap items-center">
-												{game.userTags?.map((tag) => (
+												{game.userTags?.slice(0, 3).map((tag) => (
 													<span
 														key={tag}
 														className="px-3 py-1 bg-subtle rounded-full border border-line-strong text-xs font-medium text-muted"
@@ -271,6 +271,9 @@ export const GameTable: React.FC<GameTableProps> = ({ games, onGameClick, onRefr
 														{tag}
 													</span>
 												))}
+												{(game.userTags?.length ?? 0) > 3 && (
+													<span className="text-xs text-faint" title={game.userTags.slice(3).join(', ')}>+{game.userTags.length - 3}</span>
+												)}
 												<button
 													onClick={() => setEditingTags((prev) => ({
 														...prev,
