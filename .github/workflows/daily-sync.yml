@@ -48,6 +48,8 @@ jobs:
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          # A manual run updates everything now, even if the day is already synced.
+          QUERY: ${{ github.event_name == 'workflow_dispatch' && '?now=1' || '' }}
         run: |
           now=$(date -u +%s)
           if [ "${MIDNIGHT:-0}" -gt "$now" ]; then sleep $((MIDNIGHT - now + 5)); fi
@@ -60,7 +62,7 @@ jobs:
               --dump-header headers.txt \
               --output response.json \
               --write-out '%{http_code}' \
-              --request POST "${APP_URL%/}/api/cron/daily-sync" \
+              --request POST "${APP_URL%/}/api/cron/daily-sync${QUERY}" \
               --header "x-cron-secret: ${CRON_SECRET}" \
               --max-time 180 || true)
             echo "HTTP $status"

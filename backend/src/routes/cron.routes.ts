@@ -29,6 +29,7 @@ function secretMatches(provided: string, expected: string): boolean {
  * Closes out the previous IST day for every user with a linked Steam account.
  *
  * Users already synced for the day are skipped, so a late fallback run is safe.
+ * `?now=1` syncs everyone regardless, like the Sync button, without closing the day.
  *
  * Triggered by an external scheduler rather than an in-process timer: on hosts
  * that idle a free service to sleep, a timer inside this process simply would
@@ -53,6 +54,7 @@ router.post('/daily-sync', async (req: Request, res: Response) => {
 	// The day that just ended, so a run delayed past midnight still attributes
 	// to the correct day.
 	const sessionDate = previousIstDayBucket(new Date());
+	const now = req.query.now === '1';
 
 	try {
 		const users = await prisma.user.findMany({
@@ -67,17 +69,17 @@ router.post('/daily-sync', async (req: Request, res: Response) => {
 		let wishlistsFailed = 0;
 
 		for (const user of users) {
-			if (user.dailySyncDay && user.dailySyncDay >= sessionDate) {
+			if (!now && user.dailySyncDay && user.dailySyncDay >= sessionDate) {
 				skipped++;
 				continue;
 			}
 
 			try {
-				const result = await syncSteamLibrary(user.steamId as string, { sessionDate });
+				const result = await syncSteamLibrary(user.steamId as string, now ? {} : { sessionDate });
 				sessionsTracked += result.sessionsTracked;
 				synced++;
 				// Only on success, so the fallback retries failures.
-				await prisma.user.update({ where: { id: user.id }, data: { dailySyncDay: sessionDate } });
+				if (!now) await prisma.user.update({ where: { id: user.id }, data: { dailySyncDay: sessionDate } });
 			} catch (error) {
 				// One user's failure must not abort the rest of the run.
 				failed++;
