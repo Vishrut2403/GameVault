@@ -1,7 +1,7 @@
 name: Daily Steam sync
 
 # GitHub starts scheduled runs hours late, so trigger hourly and let a run that begins
-# within 5.5h of midnight IST wait for it; other runs sync at once (the endpoint skips done days).
+# within ~5h of midnight IST wait for it; other runs sync at once (the endpoint skips done days).
 on:
   schedule:
     - cron: '17 6-18 * * *'
@@ -17,8 +17,6 @@ jobs:
     steps:
       - name: Wait for 00:00 IST
         if: github.event_name == 'schedule'
-        env:
-          APP_URL: ${{ secrets.APP_URL }}
         run: |
           set -euo pipefail
           now=$(date -u +%s)
@@ -26,40 +24,52 @@ jobs:
           if [ "$now" -ge "$midnight" ]; then midnight=$((midnight + 86400)); fi
           wait=$((midnight - now))
           echo "00:00 IST is in $((wait / 60)) min"
-          if [ "$wait" -gt $((330 * 60)) ]; then
+          if [ "$wait" -gt $((320 * 60)) ]; then
             echo "Too early to wait; syncing now as a backup."
             exit 0
           fi
-          if [ "$wait" -gt 300 ]; then sleep $((wait - 300)); fi
-          # Wake the free instance a few minutes early so the sync lands on time.
-          curl --silent --max-time 120 --output /dev/null "${APP_URL%/}/health" || true
-          now=$(date -u +%s)
-          if [ "$midnight" -gt "$now" ]; then sleep $((midnight - now + 5)); fi
+          echo "MIDNIGHT=$midnight" >> "$GITHUB_ENV"
+          if [ "$wait" -gt 600 ]; then sleep $((wait - 600)); fi
+
+      - name: Wake the app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          # Render answers 429/503 for a sleeping instance, so back off and keep trying.
+          for delay in 0 30 60 90 120 120 120; do
+            sleep "$delay"
+            status=$(curl --silent --max-time 90 --output /dev/null --write-out '%{http_code}' "${APP_URL%/}/health" || true)
+            echo "health: HTTP $status"
+            if [ "$status" = "200" ]; then exit 0; fi
+          done
+          echo "::warning::App did not wake up; trying the sync anyway"
 
       - name: Trigger daily sync
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          set -euo pipefail
+          now=$(date -u +%s)
+          if [ "${MIDNIGHT:-0}" -gt "$now" ]; then sleep $((MIDNIGHT - now + 5)); fi
 
-          # A sleeping free-tier instance takes ~30-60s to wake, and this
-          # request is what wakes it, so allow a generous timeout and retry.
-          status=$(curl --silent --show-error \
-            --output response.json \
-            --write-out '%{http_code}' \
-            --request POST "${APP_URL%/}/api/cron/daily-sync" \
-            --header "x-cron-secret: ${CRON_SECRET}" \
-            --max-time 300 \
-            --retry 3 \
-            --retry-delay 30 \
-            --retry-connrefused)
+          # Safe to repeat: users already synced for the day are skipped.
+          for delay in 0 60 120 180 240; do
+            sleep "$delay"
+            : > response.json
+            status=$(curl --silent --show-error \
+              --dump-header headers.txt \
+              --output response.json \
+              --write-out '%{http_code}' \
+              --request POST "${APP_URL%/}/api/cron/daily-sync" \
+              --header "x-cron-secret: ${CRON_SECRET}" \
+              --max-time 180 || true)
+            echo "HTTP $status"
+            cat response.json
+            echo
+            if [ "$status" = "200" ]; then exit 0; fi
+            grep -iE '^(server|retry-after|x-render|rndr-id|cf-ray)' headers.txt || true
+            if [ "$status" = "401" ]; then break; fi
+          done
 
-          echo "HTTP $status"
-          cat response.json
-          echo
-
-          if [ "$status" != "200" ]; then
-            echo "::error::Daily sync failed with HTTP $status"
-            exit 1
-          fi
+          echo "::error::Daily sync failed with HTTP $status"
+          exit 1
