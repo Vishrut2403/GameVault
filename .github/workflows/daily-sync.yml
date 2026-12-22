@@ -1,11 +1,14 @@
 name: Daily Steam sync
 
 # GitHub starts scheduled runs hours late, so trigger hourly and let a run that begins
-# within ~5h of midnight IST wait for it; other runs sync at once (the endpoint skips done days).
+# within ~5h of midnight IST wait for it; other runs sync at once if the day isn't saved yet.
 on:
   schedule:
     - cron: '17 6-18 * * *'
   workflow_dispatch:
+
+permissions:
+  actions: read
 
 concurrency:
   group: nightly-sync
@@ -17,6 +20,8 @@ jobs:
     steps:
       - name: Wait for 00:00 IST
         if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           now=$(date -u +%s)
@@ -25,13 +30,23 @@ jobs:
           wait=$((midnight - now))
           echo "00:00 IST is in $((wait / 60)) min"
           if [ "$wait" -gt $((320 * 60)) ]; then
-            echo "Too early to wait; syncing now as a backup."
+            # A scheduled run that succeeded since the last midnight has already saved the day.
+            since=$(date -u -d "@$((midnight - 86400))" +%Y-%m-%dT%H:%M:%SZ)
+            saved=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow daily-sync.yml --event schedule --status success --limit 20 \
+              --json updatedAt --jq "[.[] | select(.updatedAt >= \"$since\")] | length" || echo 0)
+            if [ "${saved:-0}" -gt 0 ]; then
+              echo "Already synced since midnight; nothing to do."
+              echo "DONE=true" >> "$GITHUB_ENV"
+            else
+              echo "Not synced since midnight; syncing now as a backup."
+            fi
             exit 0
           fi
           echo "MIDNIGHT=$midnight" >> "$GITHUB_ENV"
           if [ "$wait" -gt 600 ]; then sleep $((wait - 600)); fi
 
       - name: Wake the app
+        if: env.DONE != 'true'
         env:
           APP_URL: ${{ secrets.APP_URL }}
         run: |
@@ -45,6 +60,7 @@ jobs:
           echo "::warning::App did not wake up; trying the sync anyway"
 
       - name: Trigger daily sync
+        if: env.DONE != 'true'
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -68,7 +84,7 @@ jobs:
             echo "HTTP $status"
             cat response.json
             echo
-            if [ "$status" = "200" ]; then exit 0; fi
+            if [ "$status" = "200" ] && grep -q '"failed":0' response.json; then exit 0; fi
             grep -iE '^(server|retry-after|x-render|rndr-id|cf-ray)' headers.txt || true
             if [ "$status" = "401" ]; then break; fi
           done
